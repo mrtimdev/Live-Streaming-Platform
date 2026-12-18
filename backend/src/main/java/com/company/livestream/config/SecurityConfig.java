@@ -51,6 +51,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/actuator/health").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
+                        .requestMatchers("/api/mobile-whip/**", "/api/mobile-ready/**").permitAll() // Feed bearer checked in MobilePublisherController
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/api/internal/mediamtx/**").permitAll()
                         .requestMatchers("/api/streams/**", "/api/analytics/**", "/api/users/**").hasRole("ADMIN")

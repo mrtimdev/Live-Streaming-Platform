@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.InetAddress;
+import com.company.livestream.security.MobilePublishCredentials;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -29,6 +30,7 @@ public class MediaMtxAuthController {
 
     private static final Logger log = LoggerFactory.getLogger(MediaMtxAuthController.class);
 
+    private final MobilePublishCredentials mobile;
     private final StreamRepository streamRepository;
     private final StreamKeyService streamKeyService;
     private final StreamCameraRepository cameraRepository;
@@ -36,12 +38,14 @@ public class MediaMtxAuthController {
     private final JwtTokenProvider tokens;
     private final StreamControlService streamControlService;
 
-    public MediaMtxAuthController(StreamRepository streamRepository,
+    public MediaMtxAuthController(MobilePublishCredentials mobile,
+                                  StreamRepository streamRepository,
                                   StreamCameraRepository cameraRepository,
                                   StreamKeyService streamKeyService,
                                   MediaMtxClient mediaMtxClient,
                                   JwtTokenProvider tokens,
                                   StreamControlService streamControlService) {
+        this.mobile = mobile;
         this.streamRepository = streamRepository;
         this.cameraRepository = cameraRepository;
         this.streamKeyService = streamKeyService;
@@ -81,7 +85,7 @@ public class MediaMtxAuthController {
             String rawKey = extractSecret(request, combinedQuery);
 
             if (path == null || rawKey == null) {
-                log.warn("Rejected publish with missing streamId or key: path={} ip={}", request.path(), request.ip());
+                log.warn("Rejected publish with missing streamId or key: ip={}", request.ip());
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
 
@@ -98,14 +102,18 @@ public class MediaMtxAuthController {
                 log.warn("Rejected publish for locked streamId={} ip={}", streamId, request.ip());
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
-            if ("webrtc".equals(request.protocol())) {
-                boolean allowed = parts.length == 1 && "browser".equals(request.user())
-                        && tokens.allowsBrowserPublish(rawKey, path);
-                return allowed ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-            }
             String keyHash = parts.length == 1 ? stream.getStreamKeyHash()
                     : cameraRepository.findByStreamIdAndId(stream.getId(), parts[1])
                             .map(StreamCamera::getStreamKeyHash).orElse(null);
+            if ("webrtc".equals(request.protocol())) {
+                boolean allowed = keyHash != null && "browser".equals(request.user())
+                        && tokens.allowsBrowserPublish(rawKey, path);
+                return allowed ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            if ("mobile".equals(request.user())) {
+                boolean allowed = "rtmp".equals(request.protocol()) && mobile.matches(rawKey, "rtmp", path, keyHash);
+                return allowed ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
             if (keyHash == null || !streamKeyService.verifyStreamKey(rawKey, keyHash)) {
                 log.warn("Rejected publish with invalid credentials for path={} ip={}", path, request.ip());
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();

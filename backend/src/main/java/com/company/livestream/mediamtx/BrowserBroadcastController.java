@@ -49,31 +49,35 @@ public class BrowserBroadcastController {
     @PostMapping(consumes = "application/sdp", produces = "application/sdp")
     public ResponseEntity<String> start(@PathVariable String id, @RequestBody String offer) {
         String streamId = streams.findStreamByIdOrStreamId(id).getStreamId();
+        return publish(streamId, streamId, "/api/streams/" + streamId + "/browser-broadcast", offer);
+    }
+
+    ResponseEntity<String> publish(String streamId, String path, String resource, String offer) {
         if (offer.length() > 65_536 || !offer.startsWith("v=0")) {
             throw new BadRequestException("Invalid WebRTC offer");
         }
         if (streamControlService.isLocked(streamId)) {
             throw new ResponseStatusException(HttpStatus.LOCKED, "Publishing is locked by an administrator");
         }
-        if (publishingPaths.ready().contains(streamId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The main feed already has a publisher");
+        if (publishingPaths.ready().contains(path)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This feed already has a publisher");
         }
 
         try {
             var result = whip.post()
-                    .uri("/live/{id}/whip", streamId)
-                    .headers(headers -> headers.setBasicAuth("browser", tokens.generateBrowserPublishToken(streamId)))
+                    .uri("/live/" + path + "/whip")
+                    .headers(headers -> headers.setBasicAuth("browser", tokens.generateBrowserPublishToken(path)))
                     .contentType(SDP)
                     .body(offer)
                     .retrieve()
                     .toEntity(String.class);
             URI location = result.getHeaders().getLocation();
-            String prefix = "/live/" + streamId + "/whip/";
+            String prefix = "/live/" + path + "/whip/";
             if (location == null || !location.getPath().startsWith(prefix) || result.getBody() == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid response from the streaming server");
             }
             UUID session = UUID.fromString(location.getPath().substring(prefix.length()));
-            return ResponseEntity.created(URI.create("/api/streams/" + streamId + "/browser-broadcast/" + session))
+            return ResponseEntity.created(URI.create(resource + "/" + session))
                     .contentType(SDP)
                     .body(result.getBody());
         } catch (RestClientResponseException ex) {
@@ -87,8 +91,12 @@ public class BrowserBroadcastController {
     @DeleteMapping("/{session}")
     public ResponseEntity<Void> stop(@PathVariable String id, @PathVariable UUID session) {
         String streamId = streams.findStreamByIdOrStreamId(id).getStreamId();
+        return closeSession(streamId, session);
+    }
+
+    ResponseEntity<Void> closeSession(String path, UUID session) {
         try {
-            whip.delete().uri("/live/{id}/whip/{session}", streamId, session).retrieve().toBodilessEntity();
+            whip.delete().uri("/live/" + path + "/whip/{session}", session).retrieve().toBodilessEntity();
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode().value() != 404) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not close the camera session");

@@ -1,0 +1,23 @@
+# Keep the existing RTMP listener for local encoders. Only feed readiness
+# is served on the dedicated HTTPS port, using the RTMPS certificate.
+services:
+  mediamtx:
+    environment:
+      MTX_RTMPENCRYPTION: optional
+      MTX_RTMPSADDRESS: ":1936"
+      MTX_RTMPSERVERCERT: /run/secrets/lan_cert
+      MTX_RTMPSERVERKEY: /run/secrets/lan_key
+    ports:
+      - "1936:1936"
+    secrets: [lan_cert, lan_key]
+  frontend:
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./nginx/lan-ready.conf:/etc/nginx/conf.d/lan-ready.conf:ro
+    secrets: [lan_cert, lan_key]
+secrets:
+  lan_cert:
+    file: ./.lan-tls/server.crt
+  lan_key:
+    file: ./.lan-tls/server.key

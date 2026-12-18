@@ -76,6 +76,10 @@ export const streamApi = {
     });
     return res.data.data;
   },
+  discoverNetworkCameras: async (subnet) => {
+    const res = await api.post('/streams/discover-cameras', subnet ? { subnet } : {});
+    return res.data.data;
+  },
 
   // Analytics
   getDashboardAnalytics: async () => {

@@ -8,7 +8,8 @@ hls: yes
 hlsAddress: :8888
 hlsAlwaysRemux: yes
 hlsVariant: fmp4
-hlsSegmentCount: 7
+# Keep at least three 6s target durations in the rolling window at 2s per segment.
+hlsSegmentCount: 12
 hlsSegmentDuration: 2s
 hlsAllowOrigin: '*'
 

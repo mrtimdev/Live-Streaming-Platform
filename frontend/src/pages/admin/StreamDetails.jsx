@@ -9,6 +9,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import AdminStreamControl from '../../components/stream/AdminStreamControl';
 import BrowserBroadcast from '../../components/stream/BrowserBroadcast';
 import CameraSettings from '../../components/stream/CameraSettings';
+import NearbyCameras from '../../components/stream/NearbyCameras';
 import ObsConfigPanel from '../../components/stream/ObsConfigPanel';
 import StreamControlPanel from '../../components/stream/StreamControlPanel';
 import StreamForm from '../../components/stream/StreamForm';
@@ -204,6 +205,7 @@ export default function StreamDetails() {
       <StreamCountdown scheduledStartAt={stream.scheduledStartAt} isLive={stream.status === 'LIVE'} />
       <StreamControlPanel key={`control-${stream.streamId}`} stream={stream} />
       <BrowserBroadcast key={`browser-${stream.streamId}`} streamId={stream.streamId} programLive={programLive} />
+      <NearbyCameras />
       <AdminStreamControl key={`controls-${stream.streamId}`} streamId={stream.streamId} />
       <CameraSettings key={stream.streamId} streamId={stream.streamId} />
 

@@ -43,6 +43,39 @@ A self-hosted Live Streaming Platform built with **Spring Boot**, **React + Vite
 
 ---
 
+## Pair Live Publisher on a phone
+
+1. Run the updated backend and open an existing stream as an administrator. To use the phone as a separate angle, add a camera in **Camera feeds**.
+2. Set `MEDIAMTX_RTMP_PUBLIC_URL` to the ingest address the phone can reach, including the `/live` application. The default RTMP listener uses TCP port 1935. Use a trusted network for plain RTMP. For encrypted ingest, use the optional RTMPS configuration below.
+3. In the app, choose **Add destination → Connect streaming server**. Enter the dashboard origin, sign in, and choose the stream. Use the administrator dashboard over HTTPS. A viewer-only sharing link cannot pair devices. HTTP is an explicit opt-in for private LAN testing and exposes credentials in transit.
+4. Choose **Program** or an idle camera. RTMP is the default. To use WHIP, switch it on before selecting the feed. Use the WebRTC host and UDP settings below for remote access.
+5. Tap **Open Camera → Go Live**. The app starts sending media while connecting, then checks that MediaMTX reports the selected feed ready. Open the watch page to confirm playback, or choose the angle in the director controls.
+
+Pairing issues separate RTMP and WHIP credentials for the selected feed. Phones paired with the same feed share its credentials. Rotating that feed's stream key invalidates them on future connections and also changes its OBS key. Disconnect an active publisher separately if immediate termination is needed. Re-pair after rotation.
+
+The dashboard lists browser cameras separately from server LAN endpoints. A reachable port is unverified. No playable RTSP URL is inferred. A remote phone publishes to its assigned feed without LAN discovery.
+
+### Local iPhone ingest
+
+The current LAN configuration uses `COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml` in the local .env file. Use `docker compose up -d` to retain both listeners. MediaMTX accepts RTMPS on 1936 and plain RTMP on 1935. The frontend serves only authenticated mobile readiness requests on HTTPS 8443. The dashboard and HLS viewer still use port 3000. Keep this setup on a trusted private network.
+
+The .lan-tls directory holds the private key and certificate for this Mac. Keep the key private and out of Git. The iOS profile pins the matching public certificate. Changing the Mac IP or renewing the certificate requires updating the profile build. The local program test used a one-time handoff of a scoped feed key and stored it in iOS Keychain. The separate TLS-only deployment overlay below is an alternative for hosts with a publicly trusted certificate.
+
+### Stable HLS playback and optional RTMPS
+
+Compose builds MediaMTX 1.11.3 from its pinned Go module. The build applies a small change to gohlslib 2.1.3 for fMP4. It starts the playlist target at six seconds so a keyframe arriving three to five seconds after the previous one does not change the target midstream. Actual segment durations and timestamps are preserved. The server keeps 12 segments with a two-second minimum. Some players may buffer more before starting. Keep encoder keyframes around two seconds. An interval rounding above six seconds still triggers the upstream warning and requires correcting the source.
+
+For the next scheduled deployment, rebuild the media service with `docker compose up -d --build mediamtx`. Recreating it disconnects active publishers. For TLS-only ingest, place a matching full-chain certificate and private key outside the repository and use the overlay instead.
+
+```bash
+export RTMPS_HOST=stream.example.com
+export RTMPS_CERT_FILE=/etc/stream/fullchain.pem
+export RTMPS_KEY_FILE=/etc/stream/privkey.pem
+docker compose -f docker-compose.yml -f docker-compose.rtmps.yml up -d --build mediamtx backend
+```
+
+Allow TCP 1936 for RTMPS. The overlay disables the plain RTMP listener. Update existing encoders and re-pair phones to use `rtmps://stream.example.com:1936/live`. Dashboard and viewer HTTPS are configured separately. Use the same Compose files for subsequent updates.
+
 ## Go live from your MacBook camera
 
 1. Stop any publisher using the broadcast's main feed.

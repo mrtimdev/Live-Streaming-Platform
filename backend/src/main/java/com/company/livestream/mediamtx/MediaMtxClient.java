@@ -55,6 +55,7 @@ public class MediaMtxClient {
         String endpoint = switch (sourceType) {
             case "webRTCSession" -> "/v3/webrtcsessions/kick/{id}";
             case "rtmpConn" -> "/v3/rtmpconns/kick/{id}";
+            case "rtmpsConn" -> "/v3/rtmpsconns/kick/{id}";
             case "rtspSession" -> "/v3/rtspsessions/kick/{id}";
             case "srtConn" -> "/v3/srtconns/kick/{id}";
             default -> null;

@@ -236,4 +236,48 @@ class StreamPlatformIntegrationTest {
         mockMvc.perform(get("/api/public/streams/non-existent-stream"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void mobilePairingScopesCredentialsAndFollowsKeyRotation() throws Exception {
+        String admin = "Bearer " + adminToken;
+        String base = "/api/streams/mobile-stage";
+        mockMvc.perform(post("/api/streams").header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Mobile stage\",\"streamId\":\"mobile-stage\"}"))
+                .andExpect(status().isCreated());
+        var added = mockMvc.perform(post(base + "/cameras").header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"Side\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        String angle = objectMapper.readTree(added.getResponse().getContentAsString()).at("/data/cameraId").asText();
+        String pair = base + "/mobile-publisher/" + angle;
+        mockMvc.perform(post(pair).header("Authorization", "Bearer " + regularUserToken))
+                .andExpect(status().isForbidden());
+        var response = mockMvc.perform(post(pair).header("Authorization", admin))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode setup = objectMapper.readTree(response.getResponse().getContentAsString()).get("data");
+        String key = setup.get("streamKey").asText();
+        String path = "mobile-stage/" + angle;
+        assertThat(key).startsWith(path + "?user=mobile&pass=");
+        String token = key.substring(key.indexOf("&pass=") + 6);
+        String auth = """
+                {"user":"mobile","password":"%s","action":"publish","path":"live/%s","protocol":"rtmp"}
+                """.formatted(token, path);
+        String hook = "/api/internal/mediamtx/auth";
+        mockMvc.perform(post(hook).contentType(MediaType.APPLICATION_JSON).content(auth))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(hook).contentType(MediaType.APPLICATION_JSON).content(auth.replace(path, "mobile-stage")))
+                .andExpect(status().isUnauthorized());
+        String whip = setup.get("whipPath").asText();
+        String bearer = "Bearer " + setup.get("whipBearerToken").asText();
+        mockMvc.perform(post(whip).header("Authorization", "Bearer " + token).contentType("application/sdp").content("bad"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(whip).header("Authorization", bearer).contentType("application/sdp").content("bad"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post(base + "/cameras/" + angle + "/regenerate-key").header("Authorization", admin))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(hook).contentType(MediaType.APPLICATION_JSON).content(auth))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(whip).header("Authorization", bearer).contentType("application/sdp").content("bad"))
+                .andExpect(status().isUnauthorized());
+    }
 }

@@ -1,0 +1,21 @@
+# Optional TLS-only ingest. Mount a full certificate chain and its matching private key.
+services:
+  mediamtx:
+    environment:
+      MTX_RTMPENCRYPTION: strict
+      MTX_RTMPSADDRESS: ":1936"
+      MTX_RTMPSERVERCERT: /run/secrets/rtmp_cert
+      MTX_RTMPSERVERKEY: /run/secrets/rtmp_key
+    ports:
+      - "1936:1936"
+    secrets:
+      - rtmp_cert
+      - rtmp_key
+  backend:
+    environment:
+      MEDIAMTX_RTMP_PUBLIC_URL: rtmps://${RTMPS_HOST:?Set the TLS certificate hostname}:1936/live
+secrets:
+  rtmp_cert:
+    file: ${RTMPS_CERT_FILE:?Set the full chain PEM path}
+  rtmp_key:
+    file: ${RTMPS_KEY_FILE:?Set the private key PEM path}

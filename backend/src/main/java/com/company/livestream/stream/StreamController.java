@@ -2,6 +2,7 @@ package com.company.livestream.stream;
 
 import com.company.livestream.common.ApiResponse;
 import com.company.livestream.history.StreamHistory;
+import com.company.livestream.mediamtx.CameraDiscoveryService;
 import com.company.livestream.mediamtx.StreamControlService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -30,10 +31,14 @@ public class StreamController {
 
     private final StreamService streamService;
     private final StreamControlService streamControlService;
+    private final CameraDiscoveryService cameraDiscoveryService;
 
-    public StreamController(StreamService streamService, StreamControlService streamControlService) {
+    public StreamController(StreamService streamService,
+                            StreamControlService streamControlService,
+                            CameraDiscoveryService cameraDiscoveryService) {
         this.streamService = streamService;
         this.streamControlService = streamControlService;
+        this.cameraDiscoveryService = cameraDiscoveryService;
     }
 
     @PostMapping
@@ -83,6 +88,13 @@ public class StreamController {
             @AuthenticationPrincipal UserDetails principal) {
         return ResponseEntity.ok(ApiResponse.ok("Stream key regenerated",
                 streamService.regenerateKey(id, principal.getUsername())));
+    }
+
+    @PostMapping("/discover-cameras")
+    public ResponseEntity<ApiResponse<CameraDiscoveryService.DiscoveryResult>> discoverCameras(
+            @RequestBody(required = false) Map<String, String> body) {
+        String subnet = body != null ? body.get("subnet") : null;
+        return ResponseEntity.ok(ApiResponse.ok(cameraDiscoveryService.discover(subnet)));
     }
 
     @GetMapping("/{id}/history")

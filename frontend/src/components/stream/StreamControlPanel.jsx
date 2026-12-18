@@ -21,6 +21,7 @@ function formatSourceType(type) {
   if (!type) return 'None';
   if (type === 'webRTCSession') return 'Browser (WebRTC)';
   if (type === 'rtmpConn') return 'OBS / RTMP';
+  if (type === 'rtmpsConn') return 'RTMPS';
   return type;
 }
 

@@ -36,7 +36,7 @@ services:
       retries: 5
 
   mediamtx:
-    image: bluenviron/mediamtx:1.11.3
+    build: ./mediamtx
     container_name: livestream-mediamtx
     restart: unless-stopped
     ports:

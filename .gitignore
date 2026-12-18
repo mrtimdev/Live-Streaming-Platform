@@ -25,3 +25,6 @@ frontend/.vite/
 # Backups
 backups/
 *.sql.gz
+
+# Local publisher TLS material
+/.lan-tls/
